@@ -1,8 +1,8 @@
 import type { Workout } from './tracking'
 
-export function formatProgressNumber(value: unknown): string {
+export function formatProgressNumber(value: unknown, significantDigits = 5): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
-  return Number(value.toPrecision(5)).toLocaleString('en-US', { maximumSignificantDigits: 5 })
+  return Number(value.toPrecision(significantDigits)).toLocaleString('en-US', { maximumSignificantDigits: significantDigits })
 }
 
 export function workoutText(workout: Workout, title = workout.name): string {
