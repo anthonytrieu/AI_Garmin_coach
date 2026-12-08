@@ -24,7 +24,7 @@ Open the URL Vite prints. Demo mode is the default: no backend, Garmin credentia
 - Scheduling sessions around availability, with browser-local persistence.
 - Deterministic fueling calculations and printable plans.
 - A FastAPI backend sharing normalized, read-only Garmin tools with an MCP server.
-- Groq coaching with streamed responses, validated tools, bounded requests, caching, and SQLite conversation history.
+- Groq coaching with streamed responses, validated tools, bounded requests, caching, and persistent SQLite/PostgreSQL conversation history.
 - Separate public-demo and private-data paths, server-enforced owner sessions, and deployment configuration for Vercel/Render/Neon.
 
 ## Manual tracking
@@ -69,7 +69,7 @@ export GARMIN_COACH_ENV=local
 .venv/bin/garmin-coach-web
 ```
 
-In another terminal, run `cd web && VITE_APP_MODE=personal npm run dev`. Local mode binds the application entry point to loopback and intentionally bypasses owner login. Never expose this mode publicly. Hosted mode fails startup unless a strong `COACH_PASSWORD` and HTTPS `COACH_ORIGIN` are set.
+In another terminal, run `cd web && VITE_APP_MODE=personal npm run dev`. Local mode binds the application entry point to loopback and intentionally bypasses owner login. Never expose this mode publicly. Hosted mode requires an HTTPS `COACH_ORIGIN` and operator-issued device access. Render also requires `DATABASE_URL` and `GARMIN_ENCRYPTION_KEY`.
 
 Private athlete context defaults to `.local/athlete.md`; private plans to `.local/training/`, with `sessions.json` for the schedule. Start from the synthetic examples in `training/`. These private paths are ignored by Git. Garmin setup supports MFA; tokens are kept outside the public source.
 
