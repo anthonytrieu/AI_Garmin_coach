@@ -291,7 +291,7 @@ def main() -> None:
             timeout=180,
         )
         if result.returncode or "BEGIN_GARMIN_ENCRYPTED_BACKUP\n" not in result.stdout:
-            args.output.with_suffix(".diagnostic.txt").write_text(result.stderr)
+            args.output.with_suffix(".diagnostic.txt").write_text(result.stderr + result.stdout)
             raise RuntimeError("Railway backup failed; no plaintext or credentials logged")
         encoded = result.stdout.split("BEGIN_GARMIN_ENCRYPTED_BACKUP\n", 1)[1]
         encoded = encoded.split("\nEND_GARMIN_ENCRYPTED_BACKUP", 1)[0]

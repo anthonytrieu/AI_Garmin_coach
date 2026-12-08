@@ -112,6 +112,7 @@ archive in the container with AES-256-GCM and wraps its random key with RSA-OAEP
 Only the public encryption key travels to Railway; the recovery private key stays
 on the operator computer. Temporary plaintext is deleted when the command completes.
 The script requires `cryptography` in both Python environments and a logged-in Railway CLI.
+If Railway is asleep, wake its health endpoint before opening the operator SSH connection.
 
 Keep the encrypted archive and recovery key outside the repository, in separate
 owner-only directories. Use a new output filename for every backup:
@@ -203,7 +204,21 @@ frontend to the old Railway data would omit entries created after the migration.
 
 - Public synthetic demo: https://garmin-coach-demo.vercel.app
 - Private owner app: https://garmin-coach-personal.vercel.app
-- Backend health: https://coach-api-production-a667.up.railway.app/healthz
+- Backend health: https://garmin-coach-api-dfgt.onrender.com/healthz
+- Production storage is Neon PostgreSQL. The Render service uses the Free web-service
+  compute plan. Railway and its original volume are retained for recovery; its
+  previous health URL is https://coach-api-production-a667.up.railway.app/healthz.
+- The December 7, 2026 transfer compared all source tracking/chat/device tables and
+  private assets before commit. Hosted checks passed authenticated data and Garmin
+  reads, anonymous rejection, wrong-Origin rejection, coach streaming through Vercel,
+  mobile history/copy/charts and meal/weight saves, and restart/redeploy persistence.
+  A confirmed inactivity shutdown and subsequent Vercel wake retained data and device
+  access. One observed wake took about 14 seconds; future wake times can vary.
+- Daily encrypted exports and full restore verification are scheduled locally for
+  3 a.m. America/Vancouver. The computer and desktop app must be running. Encryption
+  keys and the private production environment are stored separately from archives,
+  outside the repository. Current owner-device access is preserved; Google sign-in
+  and Neon Auth are not enabled by this migration.
 - Password login has been removed; `COACH_PASSWORD` is unused. Issue device links through an authenticated operator shell: `python -m garmin_coach.web.access create-link --label "Owner phone"`. Treat its output as a private credential and open it only on your own device. See [device access](device-access.md).
 - Garmin tokens, athlete profile and training plans were transferred to the private volume with explicit owner approval. Files use owner-only permissions. Refresh rejected Garmin sessions using `garmin-setup`, then securely replace the volume tokens.
 - The selected model is `openai/gpt-oss-120b`, confirmed available via this account's Models API. The initial Llama model was unavailable. Model availability and quotas can change; consult [Groq models](https://console.groq.com/docs/models). No billing or paid fallback was enabled.
