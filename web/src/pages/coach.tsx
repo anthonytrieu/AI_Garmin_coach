@@ -1,3 +1,4 @@
+import { fetchWrite } from "@/lib/backend-wake"
 import CoachLogReview from "@/components/coach-log-review"
 import type { LogReview } from "@/lib/coach-logging"
 import { applyFood, estimateMeal, foodPhoto, createLogReview, loadLogReview, persistLogReview } from "@/lib/coach-logging"
@@ -154,7 +155,7 @@ export default function Coach() {
       setMessages((m) => [...m.slice(0, -1), fn(m[m.length - 1])])
 
     try {
-      const resp = await fetch("/api/chat", {
+      const resp = await fetchWrite("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: question, session_id: sessionRef.current }),

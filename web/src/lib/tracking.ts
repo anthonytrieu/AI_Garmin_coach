@@ -1,5 +1,5 @@
 import { DEMO } from './mode'
-import { fetchRead } from './backend-wake'
+import { fetchRead, fetchWrite } from './backend-wake'
 
 export type SetEntry = { id: string; weight: number | null; reps: number | null; done: boolean; edited: boolean; warmup: boolean; rir: number | null }
 export type Exercise = { id: string; name: string; equipment: string; convention: string; targetMin: number; targetMax: number; increment: number; notes: string; sets: SetEntry[] }
@@ -80,7 +80,7 @@ export async function writeTracking(m: Mutation): Promise<{ record: Row; positio
     s.records = s.records.filter(r => !(r.id === m.id && r.kind === m.kind)).concat(record); localStorage.setItem(demoKey, JSON.stringify(s)); return { record, position: s.position }
   }
   const { kind, id, ...body } = m
-  const res = await fetch(`/api/tracking/${kind}/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const res = await fetchWrite(`/api/tracking/${kind}/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   if (!res.ok) { const error = await res.json().catch(() => ({})); throw new TrackingError(res.status, typeof error.detail === 'string' ? error.detail : 'Could not save. Check the entry and retry.') }
   return res.json()
 }

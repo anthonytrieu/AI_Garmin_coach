@@ -1,3 +1,4 @@
+import { fetchWrite } from "@/lib/backend-wake"
 import { useState } from 'react'
 import { TrackingDialog } from '@/pages/tracking/dialog'
 
@@ -12,7 +13,7 @@ export default function DeviceAccess() {
       {!link ? <button className="primary" disabled={busy} onClick={async () => {
         setBusy(true); setError('')
         try {
-          const response = await fetch('/api/auth/setup-link', { method: 'POST' })
+          const response = await fetchWrite('/api/auth/setup-link', { method: 'POST' })
           if (!response.ok) throw Error(response.status === 401 ? 'Your device session expired. Open a new private setup link.' : 'Could not create a setup link. Please retry later.')
           const body = await response.json(); setLink(body.url)
         } catch (err) { setError(err instanceof Error ? err.message : 'Could not create a link.') }

@@ -1,6 +1,6 @@
 import { DEMO } from "./mode"
 import { demoGet } from "./demo"
-import { fetchRead } from "./backend-wake"
+import { fetchRead, fetchWrite } from "./backend-wake"
 export class ApiError extends Error {
   status: number
   constructor(status: number, detail: string) {
@@ -219,7 +219,7 @@ export interface ConversationDetail {
 }
 
 async function apiDelete(path: string): Promise<void> {
-  const resp = await fetch(path, { method: "DELETE" })
+  const resp = await fetchWrite(path, { method: "DELETE" })
   if (!resp.ok) throw new ApiError(resp.status, `Delete failed (${resp.status})`)
 }
 

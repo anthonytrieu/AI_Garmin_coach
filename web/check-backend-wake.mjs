@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { fetchRead } from './src/lib/backend-wake.ts'
+import { fetchRead, fetchWrite } from './src/lib/backend-wake.ts'
 
 const originalFetch = globalThis.fetch
 const options = { budgetMs: 100, retryDelayMs: 1, requestTimeoutMs: 20 }
@@ -19,7 +19,20 @@ try {
   assert.equal(waiting, 2)
   globalThis.fetch = async () => { throw new TypeError('Synthetic offline connection') }
   await assert.rejects(fetchRead('/api/tracking', { ...options, budgetMs: 10 }), TypeError)
-  console.log('PASS: cold-start 503/HTML retries, 401 handling, safe reads, bounded offline failure')
+  let writes = 0, warmed = false
+  globalThis.fetch = async (path, init) => {
+    if (path === '/api/auth/session') {
+      warmed = true
+      return new Response('{}', { headers: { 'Content-Type': 'application/json' } })
+    }
+    assert(warmed, 'wake the backend before sending a mutation')
+    assert.equal(init.method, 'PUT')
+    writes++
+    throw new TypeError('Synthetic lost write response')
+  }
+  await assert.rejects(fetchWrite('/api/tracking/meal/synthetic', { method: 'PUT' }), TypeError)
+  assert.equal(writes, 1, 'a write with a lost response must never be replayed by the wake helper')
+  console.log('PASS: cold-start retries, real 401 handling, bounded offline failure, wake before writes, no write replay')
 } finally {
   globalThis.fetch = originalFetch
 }

@@ -25,3 +25,20 @@ export async function fetchRead(path: string, options: {
   } while (Date.now() < deadline)
   throw lastError
 }
+
+let awakeUntil = 0
+let waking: Promise<void> | null = null
+
+export async function fetchWrite(path: string, init: RequestInit): Promise<Response> {
+  // A phone can leave the app open while the backend falls asleep. Wake it with
+  // a safe read before submitting a mutation; share that warm-up across callers.
+  if (Date.now() >= awakeUntil) {
+    waking ??= (async () => {
+      const response = await fetchRead('/api/auth/session')
+      if (!response.ok && response.status !== 401) throw new Error('Your coach is unavailable. Please retry.')
+      awakeUntil = Date.now() + 30_000
+    })().finally(() => { waking = null })
+    await waking
+  }
+  return fetch(path, init)
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { Button } from "./ui/button"
-import { fetchRead } from "../lib/backend-wake"
+import { fetchRead, fetchWrite } from "../lib/backend-wake"
 
 // Keep the setup credential only in module memory, never in storage or request URLs.
 let pendingSetupToken = ""
@@ -43,7 +43,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       if (busy) return
       setBusy(true); setError("")
       try {
-        const response = await fetch("/api/auth/setup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: pendingSetupToken }) })
+        const response = await fetchWrite("/api/auth/setup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: pendingSetupToken }) })
         if (!response.ok) throw Error(response.status === 429 ? "Too many attempts. Wait a minute and retry." : response.status === 401 ? "This link has expired or was already used. Open a fresh private setup link." : "Unable to connect this device. Please retry.")
         pendingSetupToken = ""; setHasLink(false); setState("ready")
       } catch (err) {

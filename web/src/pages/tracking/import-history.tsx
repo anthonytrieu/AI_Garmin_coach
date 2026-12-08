@@ -1,3 +1,4 @@
+import { fetchWrite } from "@/lib/backend-wake"
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DEMO } from '@/lib/mode'
@@ -14,7 +15,7 @@ const example = 'October 12\nUpper A\nExample press 25 for 10, 8\n\nOctober 13\n
 function load() { if (DEMO) return null; try { return JSON.parse(localStorage.getItem(cacheKey) ?? 'null') as { text: string; year: number; mode: 'notes' | 'csv'; preview: Preview | null } | null } catch { return null } }
 class ImportError extends Error { status: number; constructor(status: number, message: string) { super(message); this.status = status } }
 async function request(path: string, body: unknown) {
-  const res = await fetch('/api/tracking-import/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const res = await fetchWrite('/api/tracking-import/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   if (!res.ok) { const err = await res.json().catch(() => ({})); throw new ImportError(res.status, typeof err.detail === 'string' ? err.detail : `Import failed (${res.status}); your source is preserved.`) }
   return res.json()
 }

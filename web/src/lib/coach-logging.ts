@@ -1,3 +1,4 @@
+import { fetchWrite } from "@/lib/backend-wake"
 import { dayOffset, localDate, today, uid, parseBikeNote } from './tracking'
 import { storageKey } from './mode'
 import type { BikeRide, Meal, Row } from './tracking'
@@ -96,7 +97,7 @@ export function createLogReview(question: string, meals: Row<'meal'>[]): LogRevi
 }
 
 export async function estimateMeal(description: string, image?: string, signal?: AbortSignal): Promise<FoodMatch> {
-  const response = await fetch('/api/nutrition/estimate', {
+  const response = await fetchWrite('/api/nutrition/estimate', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ description, ...(image ? { image } : {}) }), signal,
   })
