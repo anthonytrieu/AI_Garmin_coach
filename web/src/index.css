@@ -259,3 +259,18 @@ details[open] > .workout-history-summary::after { transform: rotate(180deg); }
 .workout-history-date { display: inline-block; margin-left: 10px; color: var(--muted-foreground); font-size: 13px; }
 .workout-history-summary small { margin-top: 3px; }
 .workout-history-card > details > button:last-child { margin: 12px 0; }
+
+
+.workout-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.workout-history-actions { padding: 0 0 14px; }
+.recent-workout .workout-copy { padding: 8px 0 12px; }
+.food-date-navigation { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 8px; margin-bottom: 12px; }
+.food-date-navigation label { margin: 0; }
+.food-history-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--border); border-radius: 8px; }
+.food-history-row > span { min-width: 0; }
+.food-history-row > span:last-child { text-align: right; }
+.food-history-row strong { display: block; overflow-wrap: anywhere; font-size: 14px; }
+.food-history-row small { margin-top: 4px; }
+.food-history-row[aria-current=date] { background: var(--accent); padding-left: 10px; padding-right: 10px; }
+#calorie-history { scroll-margin-top: 24px; }
+@media (max-width: 359px) { .food-date-navigation { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .food-date-navigation label { grid-column: 1 / -1; grid-row: 1; } }

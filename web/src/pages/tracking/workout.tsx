@@ -1,4 +1,5 @@
 import { SetRow } from './set-row'
+import WorkoutCopyButton from '@/components/workout-copy-button'
 import { useState } from 'react'
 import { TrackingDialog } from './dialog'
 import { Plus, Search } from 'lucide-react'
@@ -11,6 +12,8 @@ import { Back, Card, Empty, Page, SyncStatus } from './shared'
 export default function WorkoutPage() {
   const t = useTracking(), [picker, setPicker] = useState<number | 'add' | null>(null), [query, setQuery] = useState(''), [error, setError] = useState(''), [finishing, setFinishing] = useState(false), [discarding, setDiscarding] = useState(false), [templateName, setTemplateName] = useState(''), [templateId] = useState(uid)
   const draft = t.draft, w = draft?.data, history = t.rows('workout')
+  const [finishedId, setFinishedId] = useState<string | null>(null)
+  const finished = history.find(row => row.id === finishedId && row.data?.status === 'completed')?.data
   const library = new Map<string, Exercise>()
   for (const r of t.rows('template')) for (const e of r.data!.exercises) library.set(e.id, e)
   for (const r of [...history].sort((a, b) => a.updated.localeCompare(b.updated))) for (const e of r.data!.exercises) library.set(e.id, e)
@@ -22,9 +25,10 @@ export default function WorkoutPage() {
     else edit(swapExercise(w, picker, e, history))
     setPicker(null); setQuery('')
   }
-  async function finish(status: 'completed' | 'discarded') { try { await t.finish(status); setFinishing(false); setDiscarding(false) } catch (e) { setError(String(e)) } }
+  async function finish(status: 'completed' | 'discarded') { try { await t.finish(status); if (status === 'completed' && draft) setFinishedId(draft.id); setFinishing(false); setDiscarding(false) } catch (e) { setError(String(e)) } }
+  if (!w && finished) return <Page title="Workout finished"><p>Your workout is saved. Copy the entire workout to paste it into another app.</p><WorkoutCopyButton workout={finished} /><Link className="track-button" to="/progress">View finished workouts</Link><Back /></Page>
   if (!w) return <Page title="Workout"><Empty>No active draft. Completed workouts are in Progress.</Empty><Link className="track-button primary" to="/train">Choose a workout</Link></Page>
-  if (w.status !== 'draft') return <Page title={w.status === 'completed' ? 'Workout finished' : 'Workout discarded'}><SyncStatus /><p>Keep this page available until the save succeeds.</p><Back /></Page>
+  if (w.status !== 'draft') return <Page title={w.status === 'completed' ? 'Workout finished' : 'Workout discarded'}><SyncStatus /><p>Keep this page available until the save succeeds.</p>{w.status === 'completed' && <WorkoutCopyButton workout={w} />}<Back /></Page>
   return <Page title={w.name}><div className="workout-toolbar"><Back /><button className="primary" disabled={!w.exercises.some(e => e.sets.some(s => s.done))} onClick={() => setFinishing(true)}>Finish workout</button></div><SyncStatus />{error && <p role="alert">{error}</p>}<div className="workout-summary"><details><summary>Workout date · {w.date}</summary><label>Date<input type="date" required value={w.date} onChange={e => { if (e.target.value) edit({ ...w, date: e.target.value }) }} /></label></details><span>{w.exercises.flatMap(e => e.sets).filter(s => s.done).length} / {w.exercises.flatMap(e => e.sets).length} sets done</span></div>
     {picker !== null && <TrackingDialog title={picker === 'add' ? 'Add exercise' : 'Swap remaining work'} onClose={() => setPicker(null)}><div className="picker-heading"><Search size={20} /><h2>{picker === 'add' ? 'Add exercise' : 'Swap remaining work'}</h2></div><p className="track-muted">Completed sets stay in this session. Replacement loads use that exercise’s own history.</p><label>Find or create exercise<input autoFocus maxLength={120} value={query} onChange={e => setQuery(e.target.value)} placeholder="Exercise name" /></label><div className="track-picker">{[...library.values()].filter(e => e.name.toLowerCase().includes(query.toLowerCase())).slice(0, 12).map(e => <button key={e.id} onClick={() => pick(e)}>{e.name}<small>{e.equipment || e.convention || 'No equipment label'}</small></button>)}</div><button className="primary wide" disabled={!query.trim()} onClick={() => pick(exercise(query.trim()))}>Create “{query.trim() || 'new exercise'}”</button><button className="wide" onClick={() => setPicker(null)}>Cancel</button></TrackingDialog>}
     {w.exercises.map((e, index) => { const last = previousExercise(history, e); const working = last?.sets.filter(s => !s.warmup) ?? []; const ready = working.length === e.sets.filter(s => !s.warmup).length && working.length > 0 && working.every(s => s.done && s.reps !== null && s.reps >= e.targetMax && s.weight === working[0]!.weight); return <Card key={index}><div className="track-row between"><h2>{e.name}</h2><button onClick={() => { setPicker(index); setQuery('') }}>Swap</button></div><p className="track-muted">{last ? `Last: ${last.sets.filter(s => s.done && !s.warmup).map(s => `${s.weight} lb × ${s.reps}`).join(' · ')}` : 'No previous sets · enter your starting load'}{e.equipment && ` · ${e.equipment}`}{e.convention && ` · ${e.convention}`} </p><p className="track-muted">{ready && `Last session met the rep target at one load. If you feel ready, consider adding ${e.increment} lb; loads stay unchanged until you edit them.`}</p><p className="track-muted">Tap a set number for options · Target {e.targetMin}–{e.targetMax} reps · actual reps are unrestricted</p>

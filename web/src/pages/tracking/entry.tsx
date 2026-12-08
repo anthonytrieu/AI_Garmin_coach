@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTracking } from '@/components/tracking-provider'
 import { today, uid } from '@/lib/tracking'
+import { calendarDate } from '@/lib/food-history'
 import type { BikeRide, Meal, Weight } from '@/lib/tracking'
 import { Back, Card, Page } from './shared'
 
@@ -10,7 +11,7 @@ function EntryForm() {
   const existing = t.snapshot.records.find(r => r.kind === kind && r.id === id)
   const repeat = kind === 'meal' ? t.rows('meal').find(r => r.id === params.get('repeat')) : undefined
   const [initial] = useState(() => (existing?.data ?? repeat?.data) as Partial<Meal & Weight & BikeRide> | undefined)
-  const [newId] = useState(uid), [date, setDate] = useState(existing?.data && 'date' in existing.data ? existing.data.date : today()), [name, setName] = useState(initial?.name ?? ''), [time, setTime] = useState(initial?.time ?? '12:00'), [calories, setCalories] = useState(initial?.calories == null ? '' : String(initial.calories * (initial.servings ?? 1))), [protein, setProtein] = useState(initial?.protein == null ? '' : String(initial.protein * (initial.servings ?? 1))), [value, setValue] = useState((initial?.pounds ?? initial?.minutes)?.toString() ?? ''), [note, setNote] = useState(initial?.note ?? ''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [deleted, setDeleted] = useState(false)
+  const [newId] = useState(uid), [date, setDate] = useState(existing?.data && 'date' in existing.data ? existing.data.date : calendarDate(params.get('date')) ?? today()), [name, setName] = useState(initial?.name ?? ''), [time, setTime] = useState(initial?.time ?? '12:00'), [calories, setCalories] = useState(initial?.calories == null ? '' : String(initial.calories * (initial.servings ?? 1))), [protein, setProtein] = useState(initial?.protein == null ? '' : String(initial.protein * (initial.servings ?? 1))), [value, setValue] = useState((initial?.pounds ?? initial?.minutes)?.toString() ?? ''), [note, setNote] = useState(initial?.note ?? ''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [deleted, setDeleted] = useState(false)
   if (!['meal', 'weight', 'ride'].includes(kind ?? '')) return <Page title="Entry not found"><Back to="/">Today</Back></Page>
   const weightExisting = kind === 'weight' ? t.rows('weight').find(r => r.id === date) : undefined
   const numberOrNull = (s: string) => s === '' ? null : Number(s)
@@ -20,7 +21,7 @@ function EntryForm() {
       if (kind === 'meal') await t.save('meal', id ?? newId, { name: name.trim() || 'Quick calories', date, time, calories: +calories, protein: numberOrNull(protein), carbs: initial?.carbs == null ? null : initial.carbs * (initial.servings ?? 1), fat: initial?.fat == null ? null : initial.fat * (initial.servings ?? 1), servings: 1, favourite: initial?.favourite ?? false })
       if (kind === 'ride') await t.save('ride', id ?? newId, { date, minutes: +value, note, source: 'manual', externalId: null })
       if (kind === 'weight') await t.save('weight', date, { date, pounds: +value, note })
-      navigate(kind === 'meal' ? '/food' : '/')
+      navigate(kind === 'meal' ? `/food?date=${date}` : '/')
     } catch (e) { setError(e instanceof Error ? e.message : 'Save failed; your entry is still here.') } finally { setBusy(false) }
   }
   async function remove(undo: boolean) {
@@ -32,7 +33,7 @@ function EntryForm() {
       setDeleted(!undo)
     } catch (e) { setError(String(e)) } finally { setBusy(false) }
   }
-  return <Page title={`${id ? 'Edit' : 'Add'} ${kind === 'ride' ? 'bike ride' : kind}`}><Back to="/">Today</Back>{error && <p role="alert">{error}</p>}{deleted ? <Card><p>Entry deleted.</p><button disabled={busy} onClick={() => void remove(true)}>Undo deletion</button><Link className="track-button" to="/">Done</Link></Card> : <form onSubmit={save}>
+  return <Page title={`${id ? 'Edit' : 'Add'} ${kind === 'ride' ? 'bike ride' : kind}`}><Back to={kind === 'meal' ? `/food?date=${date}` : '/'}>{kind === 'meal' ? 'Food log' : 'Today'}</Back>{error && <p role="alert">{error}</p>}{deleted ? <Card><p>Entry deleted.</p><button disabled={busy} onClick={() => void remove(true)}>Undo deletion</button><Link className="track-button" to={kind === 'meal' ? `/food?date=${date}` : '/'}>Done</Link></Card> : <form onSubmit={save}>
     <fieldset disabled={busy || t.loading}>
     {kind === 'meal' && <><label>Meal name (optional)<input maxLength={120} value={name} onChange={e => setName(e.target.value)} placeholder="Meal, snack or drink" /></label><details><summary>Recent meals</summary>{t.rows('meal').sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 10).map(r => <button type="button" className="wide" key={r.id} onClick={() => { const m = r.data!; setName(m.name); setCalories(String(m.calories * m.servings)); setProtein(m.protein === null ? '' : String(m.protein * m.servings)) }}>{r.data!.name}</button>)}</details></>}
     <div className="track-columns"><label>Date<input required type="date" value={date} disabled={kind === 'weight' && !!id} onChange={e => setDate(e.target.value)} /></label>{kind === 'meal' && <label>Time<input required type="time" value={time} onChange={e => setTime(e.target.value)} /></label>}</div>
