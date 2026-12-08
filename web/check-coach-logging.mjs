@@ -6,9 +6,11 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 const temp = mkdtempSync(join(tmpdir(), 'coach-logging-test-'))
 try {
-  for (const name of ['tracking', 'coach-logging']) {
+  for (const name of ['tracking', 'coach-logging', 'backend-wake']) {
     const source = readFileSync(new URL(`./src/lib/${name}.ts`, import.meta.url), 'utf8')
       .replace("import { DEMO } from './mode'", 'const DEMO = true')
+      .replaceAll('"@/lib/backend-wake"', '"./backend-wake.mjs"')
+      .replaceAll("'./backend-wake'", "'./backend-wake.mjs'")
       .replace("import { storageKey } from './mode'", "const storageKey = n => 'demo-' + n")
       .replace("from './tracking'", "from './tracking.mjs'")
     writeFileSync(join(temp, `${name}.mjs`), ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext } }).outputText)

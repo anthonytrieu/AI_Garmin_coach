@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 const temp = mkdtempSync(join(tmpdir(), 'tracking-test-'))
 try {
-  const source = readFileSync(new URL('./src/lib/tracking.ts', import.meta.url), 'utf8').replace("import { DEMO } from './mode'", 'const DEMO = true')
+  const source = readFileSync(new URL('./src/lib/tracking.ts', import.meta.url), 'utf8').replace("import { DEMO } from './mode'", 'const DEMO = true').replace("'./backend-wake'", "'./backend-wake.mjs'")
+  writeFileSync(join(temp, 'backend-wake.mjs'), ts.transpileModule(readFileSync(new URL('./src/lib/backend-wake.ts', import.meta.url), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext } }).outputText)
   writeFileSync(join(temp, 'tracking.mjs'), ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext } }).outputText)
   const t = await import(pathToFileURL(join(temp, 'tracking.mjs')))
   const memory = new Map(); globalThis.localStorage = { getItem: key => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, value) }

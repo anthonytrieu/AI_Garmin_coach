@@ -7,9 +7,9 @@ import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 const temp = mkdtempSync(join(tmpdir(), 'coach-demo-test-'))
 try {
-  for (const name of ['mode', 'demo', 'api', 'format', 'fueling']) {
+  for (const name of ['mode', 'demo', 'api', 'format', 'fueling', 'backend-wake']) {
     let source = readFileSync(new URL(`./src/lib/${name}.ts`, import.meta.url), 'utf8')
-    source = source.replace('import.meta.env.VITE_APP_MODE', 'undefined').replaceAll('"./mode"', '"./mode.mjs"').replaceAll('"./demo"', '"./demo.mjs"')
+    source = source.replace('import.meta.env.VITE_APP_MODE', 'undefined').replaceAll('"./mode"', '"./mode.mjs"').replaceAll('"./demo"', '"./demo.mjs"').replaceAll('"./backend-wake"', '"./backend-wake.mjs"')
     writeFileSync(join(temp, `${name}.mjs`), ts.transpileModule(source, {compilerOptions: {target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext}}).outputText)
   }
   globalThis.fetch = () => {throw new Error('Demo attempted a network request')}
