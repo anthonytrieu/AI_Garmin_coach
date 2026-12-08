@@ -19,12 +19,16 @@ from garminconnect import (
 )
 
 from .auth import token_store_path
+from .web import postgres
 
 
 def main() -> int:
     # Keep library logging quiet so no request/session details end up on screen.
     logging.getLogger("garminconnect").setLevel(logging.ERROR)
     logging.getLogger("garth").setLevel(logging.ERROR)
+
+    if postgres.enabled():
+        postgres.initialize()
 
     tokens = token_store_path()
     tokens.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -59,6 +63,9 @@ def main() -> int:
         print(f"Could not reach Garmin Connect: {e}", file=sys.stderr)
         return 1
 
+    if postgres.enabled():
+        postgres.write_asset("garmin/garmin_tokens.json", api.client.dumps().encode())
+        print("Encrypted Garmin session saved in PostgreSQL.")
     for token in tokens.iterdir():
         if token.is_file():
             token.chmod(0o600)

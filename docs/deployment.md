@@ -20,6 +20,12 @@ inside `coach.private_assets`; they do not depend on the container filesystem.
 Garmin refreshes write through to encrypted storage, and stale writers cannot replace
 a newer saved session. Never configure these secrets in Vercel or the public demo.
 
+If interactive Garmin reauthentication is needed, load the private production backend
+environment before running `garmin-setup`; it saves the replacement token session into
+encrypted PostgreSQL storage as well as the owner-only local token directory. For example:
+`.venv/bin/python -m dotenv -f /private/operations/production.env run -- .venv/bin/garmin-setup`.
+Restart Render after provisioning so any cached Garmin client loads the replacement.
+
 Link the requested Neon project with `neon init`, inspect `neon config plan`, and
 run `neon deploy` to reconcile the PostgreSQL-only `neon.ts` and pull the private
 local environment. Test a schema change on an isolated Neon branch first.
