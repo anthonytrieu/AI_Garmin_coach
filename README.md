@@ -25,7 +25,7 @@ Open the URL Vite prints. Demo mode is the default: no backend, Garmin credentia
 - Deterministic fueling calculations and printable plans.
 - A FastAPI backend sharing normalized, read-only Garmin tools with an MCP server.
 - Groq coaching with streamed responses, validated tools, bounded requests, caching, and SQLite conversation history.
-- Separate public-demo and private-data paths, server-enforced owner sessions, and deployment configuration for Vercel/Railway.
+- Separate public-demo and private-data paths, server-enforced owner sessions, and deployment configuration for Vercel/Render/Neon.
 
 ## Manual tracking
 
@@ -42,13 +42,13 @@ flowchart LR
   Visitor --> Demo[Vercel public demo]
   Demo --> Fixtures[Synthetic browser data]
   Owner --> Personal[Vercel personal frontend]
-  Personal -->|same-origin API proxy| API[Railway FastAPI + owner sessions]
+  Personal -->|same-origin API proxy| API[Render FastAPI + owner sessions]
   API --> Garmin[Garmin Connect read-only tools]
   API --> Groq[Groq API]
-  API --> Volume[Persistent volume: SQLite and Garmin tokens]
+  API --> Database[Neon PostgreSQL: tracking, chats, device access and encrypted private assets]
 ```
 
-The demo does not contact the private API or AI provider. Personal endpoints require authentication even when accessed directly on Railway. Sessions expire after 12 hours and are revoked on logout or server restart. The first release supports one backend process and one owner.
+The demo does not contact the private API or AI provider. Personal endpoints require authentication even when accessed directly on Render. Trusted devices remain signed in for 90 days, including through backend restarts, and are revoked on logout. The app supports one backend process and one owner. Render Free can sleep; the device gate explains the wake-up wait. SQLite remains available for local use and Railway recovery.
 
 ## Personal setup
 
@@ -75,7 +75,7 @@ Private athlete context defaults to `.local/athlete.md`; private plans to `.loca
 
 ## Deployment and validation
 
-- [Deployment guide](docs/deployment.md): Vercel demo/personal projects, Railway volumes, secrets, reconnecting Garmin, backup and rollback.
+- [Deployment guide](docs/deployment.md): Vercel demo/personal projects, Render/Neon, secrets, retained Railway recovery, verified encrypted backups and rollback.
 - [Architecture and tradeoffs](docs/architecture.md)
 - [Privacy review](docs/privacy-review.md): scan scope and unresolved history exposure.
 - [Project roadmap](PROJECT_PLAN.md): current progress and remaining work.

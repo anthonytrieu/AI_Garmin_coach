@@ -29,6 +29,23 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 MAGIC = b"GARMIN-BACKUP-1\n"
 
 
+def encrypt_archive(plaintext: bytes, public_pem: bytes) -> bytes:
+    key, nonce = AESGCM.generate_key(bit_length=256), os.urandom(12)
+    public = serialization.load_pem_public_key(public_pem)
+    assert isinstance(public, rsa.RSAPublicKey)
+    wrapped = public.encrypt(
+        key,
+        padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None),
+    )
+    return (
+        MAGIC
+        + len(wrapped).to_bytes(2, "big")
+        + wrapped
+        + nonce
+        + AESGCM(key).encrypt(nonce, plaintext, MAGIC)
+    )
+
+
 def database_manifest(path: Path) -> dict[str, Any]:
     """Hash every stored value, including IDs, revisions and autoincrement state."""
     with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as db:
@@ -134,15 +151,7 @@ def remote_backup(public_pem: bytes) -> None:
             for path in sorted(root.rglob("*")):
                 if path.is_file():
                     tar.add(path, arcname=path.relative_to(root), recursive=False)
-        key, nonce = AESGCM.generate_key(bit_length=256), os.urandom(12)
-        public = serialization.load_pem_public_key(public_pem)
-        assert isinstance(public, rsa.RSAPublicKey)
-        wrapped = public.encrypt(
-            key,
-            padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None),
-        )
-        payload = MAGIC + len(wrapped).to_bytes(2, "big") + wrapped + nonce
-        payload += AESGCM(key).encrypt(nonce, archive.getvalue(), MAGIC)
+        payload = encrypt_archive(archive.getvalue(), public_pem)
         print("BEGIN_GARMIN_ENCRYPTED_BACKUP")
         print(base64.b64encode(payload).decode())
         print("END_GARMIN_ENCRYPTED_BACKUP")
@@ -187,9 +196,9 @@ def verify(archive_path: Path, key_path: Path) -> dict[str, Any]:
         # Exercise deployed readers against restored snapshots, without contacting providers.
         config = json.loads((root / "runtime-config.json").read_text())
         env = dict(os.environ)
+        env.update(config)
         for name in ("DATABASE_URL", "DATABASE_URL_UNPOOLED", "DIRECT_DATABASE_URL", "RENDER"):
             env.pop(name, None)
-        env.update(config)
         env.update(
             {
                 "PYTHONPATH": str(root / "application"),

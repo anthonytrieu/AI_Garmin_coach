@@ -149,6 +149,50 @@ before issuing new links, as described in [device access](device-access.md). Dur
 the planned migration, preserve the current access records and cookie configuration
 to retain the existing device-login system.
 
+### Regular Neon exports and restore verification
+
+`scripts/postgres_backup.py` uses the direct database URL and a repeatable-read
+snapshot shared with `pg_dump`. The dump is encrypted with the recovery public key.
+Verification decrypts it, creates a random `coach_restore_*` database on the same
+branch, runs `pg_restore`, compares every table value, decrypts all private assets,
+and drops only that temporary database. The live application schema stays unchanged.
+PostgreSQL's `pg_dump` and `pg_restore` must be installed; on this Mac they are in
+`/opt/homebrew/opt/libpq/bin`. Use a client version at least as new as the server.
+
+```sh
+.venv/bin/python scripts/postgres_backup.py \
+  --env /private/operations/production.env --require-branch production \
+  --key /private/key-directory/recovery.pem \
+  --output-directory /private/backup-directory
+```
+
+The production environment file and encryption keys must be stored separately from
+the archive directory and restricted to the owner. Each run creates a uniquely named
+encrypted archive and verification report. No archives are automatically deleted.
+The daily local scheduled task requires this checkout and the private operations
+files to remain available, with the computer and desktop app running.
+
+### Rollback after new PostgreSQL entries
+
+Pause new entries and coach messages before any rollback. Take a fresh verified
+PostgreSQL backup, then run `scripts/export_rollback_snapshot.py` to create a portable,
+encrypted SQLite recovery archive from the current PostgreSQL snapshot:
+
+```sh
+.venv/bin/python scripts/export_rollback_snapshot.py \
+  --env /private/operations/production.env \
+  --key /private/key-directory/recovery.pem \
+  --output /private/backup-directory/rollback-YYYY-MM-DD.enc
+```
+
+This export preserves all tracking/mutation values, device-token hashes, conversation
+row ordering, message IDs and sequence state, and current private assets. It verifies
+all source-to-SQLite table values and a local restore through the application readers.
+It does not modify Railway. With Railway stopped, securely restore these current
+databases and private files to its volume, compare contents and test the retained
+Railway code, then switch Vercel forwarding and resume logging. Switching only the
+frontend to the old Railway data would omit entries created after the migration.
+
 ## Current release
 
 - Public synthetic demo: https://garmin-coach-demo.vercel.app
