@@ -1,5 +1,6 @@
 import { DEMO } from "./mode"
 import { demoGet } from "./demo"
+import { fetchRead } from "./backend-wake"
 export class ApiError extends Error {
   status: number
   constructor(status: number, detail: string) {
@@ -10,7 +11,7 @@ export class ApiError extends Error {
 
 async function apiGet<T>(path: string): Promise<T> {
   if (DEMO) return demoGet(path) as Promise<T>
-  const resp = await fetch(path)
+  const resp = await fetchRead(path)
   if (!resp.ok) {
     let detail = `Request failed (${resp.status})`
     try {

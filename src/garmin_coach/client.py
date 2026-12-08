@@ -8,9 +8,10 @@ here ever logs credentials or token contents.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, cast
 
 from garminconnect import (
@@ -21,6 +22,7 @@ from garminconnect import (
 )
 
 from .auth import REAUTH_MESSAGE, token_store_path
+from .web import postgres
 
 
 class GarminClientError(Exception):
@@ -37,6 +39,10 @@ class RateLimitedError(GarminClientError):
 
 class GarminUnavailableError(GarminClientError):
     """Network problem or Garmin-side error."""
+
+
+class TokenPersistenceError(GarminClientError):
+    """Do not report a successful read if refreshed tokens could not be saved."""
 
 
 @contextmanager
@@ -59,8 +65,18 @@ def _mapped_errors() -> Iterator[None]:
 class GarminClient:
     """Read-only, session-restoring wrapper over the Garmin API."""
 
-    def __init__(self, api: Garmin) -> None:
+    def __init__(self, api: Garmin, persist: Callable[[], None] | None = None) -> None:
         self._api = api
+        self._persist = persist
+
+    def persist_tokens(self) -> None:
+        if self._persist is not None:
+            try:
+                self._persist()
+            except Exception as exc:
+                raise TokenPersistenceError(
+                    "Unable to save the Garmin session. Retry to reload persistent tokens."
+                ) from exc
 
     @classmethod
     def from_saved_tokens(cls, token_dir: Path | None = None) -> GarminClient:
@@ -68,6 +84,35 @@ class GarminClient:
 
         Raises ReauthRequiredError when tokens are absent or no longer valid.
         """
+        if postgres.enabled() and token_dir is None:
+            saved = postgres.read_asset("garmin/garmin_tokens.json")
+            if saved is None:
+                raise ReauthRequiredError(REAUTH_MESSAGE)
+            content, revision = saved
+            api = Garmin()
+
+            def persist() -> None:
+                nonlocal content, revision
+                updated = api.client.dumps().encode()
+                if updated != content:
+                    revision = postgres.write_asset(
+                        "garmin/garmin_tokens.json", updated, expected_revision=revision
+                    )
+                    content = updated
+
+            # The pinned Garmin library calls dump on refresh. Replace that sink
+            # with encrypted Postgres storage, retaining a final explicit save
+            # because the library suppresses errors from its refresh callback.
+            api.client.dump = lambda _path: persist()
+            with TemporaryDirectory(prefix="garmin-session-") as temporary:
+                path = Path(temporary) / "garmin_tokens.json"
+                path.write_bytes(content)
+                path.chmod(0o600)
+                with _mapped_errors():
+                    api.login(temporary)
+                client = cls(api, persist)
+                client.persist_tokens()
+            return client
         path = token_dir or token_store_path()
         if not path.exists():
             raise ReauthRequiredError(REAUTH_MESSAGE)

@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from .. import server
 from . import store
-from .settings import athlete_context, plan_dir
+from .settings import athlete_context, current_plan
 
 router = APIRouter(prefix="/api")
 # Explicit allowlist: no shell, file access, arbitrary network URLs, or write tools.
@@ -73,8 +73,8 @@ _cache: dict[str, tuple[float, str]] = {}
 
 
 def _system_prompt() -> str:
-    plans = sorted(plan_dir().glob("*.md"))
-    plan = plans[-1].read_text()[:1500] if plans else "No plan configured."
+    saved = current_plan()
+    plan = saved[1][:1500] if saved else "No plan configured."
     return COACH_RULES + "\nAthlete context:\n" + athlete_context()[:1500] + "\nPlan:\n" + plan
 
 
@@ -165,8 +165,10 @@ async def _quota_error(response: httpx.Response) -> tuple[str, float | None]:
             "Ask about fewer rides or a shorter date range; waiting will not fix its size.",
             None,
         )
-    daily = "tokens per day" in detail or "requests per day" in detail or bool(
-        re.search(r"\b(tpd|rpd)\b", detail)
+    daily = (
+        "tokens per day" in detail
+        or "requests per day" in detail
+        or bool(re.search(r"\b(tpd|rpd)\b", detail))
     )
     seconds: float | None
     try:
@@ -176,8 +178,10 @@ async def _quota_error(response: httpx.Response) -> tuple[str, float | None]:
     except ValueError:
         seconds = None
     kind = "daily quota" if daily else "rate limit"
-    wait = f" Try again in about {math.ceil(seconds)} seconds." if seconds is not None else (
-        " Check your Groq account's Limits page for the reset time."
+    wait = (
+        f" Try again in about {math.ceil(seconds)} seconds."
+        if seconds is not None
+        else (" Check your Groq account's Limits page for the reset time.")
     )
     return f"Groq {kind} reached." + wait, None if daily else seconds
 

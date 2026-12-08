@@ -18,6 +18,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from . import postgres
 from .store import data_dir
 
 router = APIRouter(prefix="/api/tracking", tags=["tracking"])
@@ -153,7 +154,9 @@ class Write(Model):
     data: dict[str, Any] | None
 
 
-def _connect() -> sqlite3.Connection:
+def _connect() -> sqlite3.Connection | postgres.Connection:
+    if postgres.enabled():
+        return postgres.Connection("tracking")
     directory = data_dir()
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     path = directory / "tracking.db"
@@ -199,16 +202,18 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-def _record(row: sqlite3.Row) -> dict[str, Any]:
+def _record(row: sqlite3.Row | postgres.Row) -> dict[str, Any]:
     return {**dict(row), "data": json.loads(row["data"]) if row["data"] else None}
 
 
 @router.get("")
 def read_all() -> dict[str, Any]:
     with closing(_connect()) as conn:
+        rotation = conn.execute("SELECT position FROM meta WHERE id=1").fetchone()
+        assert rotation is not None
         return {
             "records": [_record(r) for r in conn.execute("SELECT * FROM records")],
-            "position": conn.execute("SELECT position FROM meta WHERE id=1").fetchone()[0],
+            "position": rotation[0],
         }
 
 
@@ -232,7 +237,7 @@ def write(kind: str, record_id: str, body: Write) -> dict[str, Any]:
         value = None
     request = json.dumps([kind, record_id, body.model_dump(mode="json")], sort_keys=True)
     with closing(_connect()) as conn, conn:
-        conn.execute("BEGIN IMMEDIATE")
+        postgres.begin_write(conn)
         prior = conn.execute(
             "SELECT * FROM mutations WHERE id=?", (str(body.mutationId),)
         ).fetchone()
@@ -248,7 +253,9 @@ def write(kind: str, record_id: str, body: Write) -> dict[str, Any]:
                 409, "This record changed elsewhere. Your local draft is preserved."
             )
         old = json.loads(row["data"]) if row and row["data"] else None
-        position = conn.execute("SELECT position FROM meta WHERE id=1").fetchone()[0]
+        rotation = conn.execute("SELECT position FROM meta WHERE id=1").fetchone()
+        assert rotation is not None
+        position = rotation[0]
         if kind == "rotation":
             if record_id != "current" or value is None:
                 raise HTTPException(422, "Rotation requires the current position")

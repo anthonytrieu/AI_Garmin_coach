@@ -16,6 +16,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from . import postgres
+
 DEFAULT_DATA_DIR = Path.home() / ".garmin-coach"
 TITLE_MAX = 60
 
@@ -49,7 +51,9 @@ def db_path() -> Path:
     return data_dir() / "chat.db"
 
 
-def _connect() -> sqlite3.Connection:
+def _connect() -> sqlite3.Connection | postgres.Connection:
+    if postgres.enabled():
+        return postgres.Connection("chat")
     path = db_path()
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     conn = sqlite3.connect(path)
@@ -75,8 +79,8 @@ def ensure_conversation(conversation_id: str, first_message: str) -> None:
     now = _now()
     with closing(_connect()) as conn, conn:
         conn.execute(
-            "INSERT OR IGNORE INTO conversations (id, title, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?)",
+            "INSERT INTO conversations (id, title, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
             (conversation_id, _title_from(first_message), now, now),
         )
 
@@ -112,11 +116,12 @@ def get_sdk_session_id(conversation_id: str) -> str | None:
 
 def list_conversations() -> list[dict[str, Any]]:
     """All conversations, most recently active first."""
+    order = "sort_id" if postgres.enabled() else "rowid"
     with closing(_connect()) as conn:
         rows = conn.execute(
             "SELECT c.id, c.title, c.updated_at, COUNT(m.id) AS message_count "
             "FROM conversations c LEFT JOIN messages m ON m.conversation_id = c.id "
-            "GROUP BY c.id ORDER BY c.updated_at DESC, c.rowid DESC"
+            f"GROUP BY c.id ORDER BY c.updated_at DESC, c.{order} DESC"
         ).fetchall()
     return [dict(row) for row in rows]
 

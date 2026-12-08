@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import api, chat, imports, nutrition, tracking
+from . import api, chat, imports, nutrition, postgres, tracking
 from .security import install_security
 
 WEB_DIST = Path(__file__).resolve().parents[3] / "web" / "dist"
@@ -37,6 +37,10 @@ class SpaStaticFiles(StaticFiles):
 
 
 def create_app() -> FastAPI:
+    if os.getenv("RENDER") and not postgres.enabled():
+        raise RuntimeError("Render requires persistent DATABASE_URL storage")
+    if postgres.enabled():
+        postgres.initialize()
     app = FastAPI(title="garmin-coach", docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.add_middleware(
         CORSMiddleware,

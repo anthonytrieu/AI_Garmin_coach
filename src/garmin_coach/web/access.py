@@ -11,6 +11,7 @@ import time
 from contextlib import closing
 from urllib.parse import urlsplit
 
+from . import postgres
 from .store import data_dir
 
 SESSION_TTL = 90 * 24 * 60 * 60
@@ -34,7 +35,9 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _connect() -> sqlite3.Connection:
+def _connect() -> sqlite3.Connection | postgres.Connection:
+    if postgres.enabled():
+        return postgres.Connection("auth")
     path = data_dir() / "auth.db"
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     conn = sqlite3.connect(path, timeout=10)
@@ -49,8 +52,11 @@ def issue_setup_link(label: str = "Owner device", ttl: int = LINK_TTL) -> str:
     token = secrets.token_urlsafe(32)
     now = time.time()
     with closing(_connect()) as conn, conn:
+        postgres.begin_write(conn)
         conn.execute("DELETE FROM setup_links WHERE expires_at <= ?", (now,))
-        count = conn.execute("SELECT COUNT(*) FROM setup_links").fetchone()[0]
+        count_row = conn.execute("SELECT COUNT(*) FROM setup_links").fetchone()
+        assert count_row is not None
+        count = count_row[0]
         if count >= 20:
             raise ValueError("Too many outstanding setup links; revoke unused links first")
         conn.execute("INSERT INTO setup_links VALUES (?, ?, ?)", (_hash(token), label, now + ttl))
@@ -62,7 +68,7 @@ def exchange_link(token: str, old_session: str | None = None) -> str | None:
     now = time.time()
     session = secrets.token_urlsafe(32)
     with closing(_connect()) as conn, conn:
-        conn.execute("BEGIN IMMEDIATE")
+        postgres.begin_write(conn)
         link = conn.execute(
             "SELECT label FROM setup_links WHERE token_hash=? AND expires_at>?",
             (_hash(token), now),
@@ -76,7 +82,8 @@ def exchange_link(token: str, old_session: str | None = None) -> str | None:
         # Keep at most ten trusted devices, evicting the oldest only on successful setup.
         conn.execute(
             "DELETE FROM device_sessions WHERE token_hash IN "
-            "(SELECT token_hash FROM device_sessions ORDER BY created_at DESC LIMIT -1 OFFSET 9)"
+            "(SELECT token_hash FROM device_sessions ORDER BY created_at DESC "
+            "LIMIT 2147483647 OFFSET 9)"
         )
         conn.execute(
             "INSERT INTO device_sessions VALUES (?, ?, ?, ?)",

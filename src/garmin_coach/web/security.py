@@ -18,8 +18,8 @@ TTL = access.SESSION_TTL
 
 def install_security(app: FastAPI) -> None:
     local = os.getenv("GARMIN_COACH_ENV") == "local"
-    if os.getenv("RAILWAY_ENVIRONMENT") and local:
-        raise RuntimeError("Local authentication bypass is forbidden on Railway")
+    if (os.getenv("RAILWAY_ENVIRONMENT") or os.getenv("RENDER")) and local:
+        raise RuntimeError("Local authentication bypass is forbidden on hosted services")
     origin = os.getenv("COACH_ORIGIN", "").rstrip("/")
     parsed = urlsplit(origin)
     if not local and (

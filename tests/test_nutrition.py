@@ -117,7 +117,8 @@ def test_estimate_falls_back_without_fabricating_search(client, monkeypatch):
         ]})
 
     monkeypatch.setattr(httpx.AsyncClient, "post", post)
-    assert client.post("/api/nutrition/estimate", json={"description": "chicken"}).status_code == 200
+    response = client.post("/api/nutrition/estimate", json={"description": "chicken"})
+    assert response.status_code == 200
     assert calls == [True, False]
 
 
@@ -156,4 +157,5 @@ def test_photo_estimate_uses_vision_without_search(client, monkeypatch):
 
     monkeypatch.setattr(httpx.AsyncClient, "post", post)
     image = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xffsynthetic").decode()
-    assert client.post("/api/nutrition/estimate", json={"description": "food", "image": image}).status_code == 200
+    response = client.post("/api/nutrition/estimate", json={"description": "food", "image": image})
+    assert response.status_code == 200

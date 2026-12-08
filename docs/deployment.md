@@ -6,6 +6,44 @@ Import `anthonytrieu/AI_Garmin_coach`; use root directory `web`, Vite framework,
 
 ## Private Railway backend
 
+Railway remains the recovery host during the Render/Neon migration. The replacement
+backend uses `DATABASE_URL` to select PostgreSQL for tracking, chats, and device access;
+without it, local and Railway installations retain SQLite. Render refuses to start
+without `DATABASE_URL`, and hosted services reject local authentication bypass.
+
+For Render, use the Dockerfile, one process, the `free` web-service compute plan,
+and `/healthz`. Keep the existing personal `COACH_ORIGIN` and Groq/weather settings.
+Supply `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED` (direct migration connection),
+and `GARMIN_ENCRYPTION_KEY` through backend secrets. The encryption key must be backed
+up separately. Private profile/plan/template files and Garmin tokens are encrypted
+inside `coach.private_assets`; they do not depend on the container filesystem.
+Garmin refreshes write through to encrypted storage, and stale writers cannot replace
+a newer saved session. Never configure these secrets in Vercel or the public demo.
+
+Link the requested Neon project with `neon init`, inspect `neon config plan`, and
+run `neon deploy` to reconcile the PostgreSQL-only `neon.ts` and pull the private
+local environment. Test a schema change on an isolated Neon branch first.
+`scripts/import_railway_backup.py` imports only into an empty destination schema;
+it compares all table values before committing and refuses existing owner data.
+It preserves original JSON strings, date strings, revisions, mutation records,
+conversation ordering, message IDs and autoincrement state, and device-token hashes.
+
+```sh
+.venv/bin/python scripts/import_railway_backup.py \
+  --archive /private/backup-directory/railway-YYYY-MM-DD.enc \
+  --key /private/key-directory/recovery.pem --env .env.local \
+  --report /private/backup-directory/neon-verification.json
+COACH_PG_TEST_ENV="$PWD/.env.local" .venv/bin/python -m pytest -q tests/test_postgres.py
+npm run build
+node --experimental-strip-types web/check-backend-wake.mjs
+```
+
+The integration tests require the `migration-rehearsal` branch and create/drop only
+their own disposable schemas. API reads tolerate a bounded Render wake-up delay;
+the device gate explains the wait. This retry helper never replays writes.
+Keep Vercel forwarding on Railway until the replacement passes hosted checks and a
+fresh final snapshot is imported after pausing new logs and chat messages.
+
 Use the repository root and included Dockerfile. Infrastructure is defined in `.railway/railway.ts`; run `npm ci`, link the intended Railway project/service, and review `npm run infra:plan` before `npm run infra:apply`. Variables remain unmanaged and must be configured privately. Source deployment (`railway up`) is separate from infrastructure changes. One replica and one worker. Attach a persistent volume at `/data` before starting. Configure variables directly in Railway:
 
 | Variable | Value |
@@ -57,6 +95,59 @@ Groq receives bounded chat history, athlete/plan context and selected tool resul
 Use Railway volume backups before changes. For a portable SQLite backup, use SQLite's backup API in an authenticated operator shell; do not copy a database while a write may be in progress. Back up Garmin tokens and private profile/plan files through secure storage with restrictive permissions. Never attach these backups to GitHub issues/releases.
 
 Test restore in an isolated private environment: restore the volume data, start the same compatible application revision, log in again, and verify chat history and Garmin access. Roll back code via the previous Railway deployment and Vercel deployment; preserve the volume. This release preserves the existing transcript schema. Avoid running a future incompatible schema migration without a backup and tested rollback.
+
+### Portable encrypted backup before the Render/Neon migration
+
+`scripts/railway_backup.py` takes online SQLite backup-API snapshots of `tracking.db`,
+`chat.db`, and `auth.db` over the authenticated Railway operator connection. It also
+captures Garmin tokens, private templates/profile/plans, historical recovery files,
+the deployed Python source, and private application configuration. It encrypts the
+archive in the container with AES-256-GCM and wraps its random key with RSA-OAEP.
+Only the public encryption key travels to Railway; the recovery private key stays
+on the operator computer. Temporary plaintext is deleted when the command completes.
+The script requires `cryptography` in both Python environments and a logged-in Railway CLI.
+
+Keep the encrypted archive and recovery key outside the repository, in separate
+owner-only directories. Use a new output filename for every backup:
+
+```sh
+umask 077
+.venv/bin/python scripts/railway_backup.py \
+  --railway /absolute/path/to/railway \
+  --project YOUR_PROJECT_ID --service YOUR_SERVICE_ID \
+  --key /private/key-directory/recovery.pem \
+  --output /private/backup-directory/railway-YYYY-MM-DD.enc
+```
+
+An absent key is generated with owner-only permissions. The script decrypts locally
+into a disposable directory, checks every file checksum, restores all three databases
+using SQLite's backup API, and compares schemas and all table values (including mutation
+history and autoincrement state). It checks SQLite integrity and foreign keys, then
+loads tracking and complete conversation history through the captured deployed readers.
+It also checks that an unknown device session is rejected. No provider requests are made.
+The adjacent `.verification.json` report contains counts and hashes, without record contents.
+
+Repeat verification independently without contacting Railway:
+
+```sh
+.venv/bin/python scripts/railway_backup.py --verify-only \
+  --key /private/key-directory/recovery.pem \
+  --output /private/backup-directory/railway-YYYY-MM-DD.enc
+```
+
+The first encrypted production backup and local restore verification passed on
+December 7, 2026. This is a rehearsal snapshot taken while writes remained enabled;
+the final transfer still requires a fresh backup after pausing writes. Keep Railway
+and Vercel forwarding in place until PostgreSQL persistence, refreshed Garmin tokens,
+authentication, and Render restart/sleep behavior pass replacement-host checks.
+The local restore check does not prove live Garmin login or a Render/Neon migration.
+
+Protect the recovery key separately from any shared archive, and retain an additional
+copy under owner control. Losing the key makes the encrypted archive unrecoverable.
+After a disaster restore, revoke all restored trusted-device sessions/setup links
+before issuing new links, as described in [device access](device-access.md). During
+the planned migration, preserve the current access records and cookie configuration
+to retain the existing device-login system.
 
 ## Current release
 

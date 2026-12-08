@@ -14,7 +14,7 @@ from fastapi import APIRouter, HTTPException
 
 from .. import server
 from ..client import RateLimitedError, ReauthRequiredError
-from .settings import plan_dir
+from .settings import current_plan, session_plan
 
 router = APIRouter(prefix="/api")
 
@@ -90,16 +90,15 @@ def courses() -> list[dict[str, Any]]:
 @router.get("/sessions")
 def sessions() -> dict[str, Any]:
     """Structured weekly sessions of the current training plan."""
-    path = plan_dir() / "sessions.json"
-    if not path.exists():
+    content = session_plan()
+    if content is None:
         raise HTTPException(status_code=404, detail="No structured session plan found")
-    return json.loads(path.read_text())  # type: ignore[no-any-return]
+    return json.loads(content)  # type: ignore[no-any-return]
 
 
 @router.get("/plan")
 def plan() -> dict[str, Any]:
-    plans = sorted(plan_dir().glob("*.md")) if plan_dir().exists() else []
-    if not plans:
+    saved = current_plan()
+    if saved is None:
         raise HTTPException(status_code=404, detail="No training plan found in training/")
-    newest = plans[-1]
-    return {"name": newest.stem, "markdown": newest.read_text()}
+    return {"name": saved[0], "markdown": saved[1]}

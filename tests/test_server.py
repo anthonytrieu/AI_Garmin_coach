@@ -14,6 +14,9 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 class FakeGarminClient:
+    def persist_tokens(self) -> None:
+        pass
+
     """Stands in for GarminClient; no network."""
 
     def __init__(self, activities: list[dict[str, Any]] | Exception) -> None:

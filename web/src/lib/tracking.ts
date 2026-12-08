@@ -1,4 +1,5 @@
 import { DEMO } from './mode'
+import { fetchRead } from './backend-wake'
 
 export type SetEntry = { id: string; weight: number | null; reps: number | null; done: boolean; edited: boolean; warmup: boolean; rir: number | null }
 export type Exercise = { id: string; name: string; equipment: string; convention: string; targetMin: number; targetMax: number; increment: number; notes: string; sets: SetEntry[] }
@@ -63,7 +64,7 @@ const demoKey = 'demo-tracking-v1'
 export class TrackingError extends Error { status: number; constructor(status: number, message: string) { super(message); this.status = status } }
 export async function readTracking(): Promise<Snapshot> {
   if (DEMO) { const saved = localStorage.getItem(demoKey); if (saved) return JSON.parse(saved); const initial = demoInitial(); localStorage.setItem(demoKey, JSON.stringify(initial)); return initial }
-  const res = await fetch('/api/tracking'); if (!res.ok) throw new TrackingError(res.status, 'Unable to load tracking records. Sign in again or retry.'); return res.json()
+  const res = await fetchRead('/api/tracking'); if (!res.ok) throw new TrackingError(res.status, 'Unable to load tracking records. Sign in again or retry.'); return res.json()
 }
 export async function writeTracking(m: Mutation): Promise<{ record: Row; position: number }> {
   if (DEMO) {

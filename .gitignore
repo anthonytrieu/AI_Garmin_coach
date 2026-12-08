@@ -40,3 +40,4 @@ web/vercel.personal.json
 web/dist-personal/
 
 node_modules/
+.neon

@@ -17,7 +17,7 @@ import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import Field
 
-from . import tracking
+from . import postgres, tracking
 
 router = APIRouter(prefix="/api/tracking-import", tags=["tracking import"])
 
@@ -417,7 +417,7 @@ def commit(req: CommitRequest) -> dict[str, Any]:
         values.append((item.kind, record_id, value))
     request = req.model_dump_json()
     with closing(tracking._connect()) as conn, conn:
-        conn.execute("BEGIN IMMEDIATE")
+        postgres.begin_write(conn)
         mutation = "import:" + str(req.mutationId)
         prior = conn.execute(
             "SELECT request,result FROM mutations WHERE id=?", (mutation,)

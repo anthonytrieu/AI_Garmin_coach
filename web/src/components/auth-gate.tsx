@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { Button } from "./ui/button"
+import { fetchRead } from "../lib/backend-wake"
 
 // Keep the setup credential only in module memory, never in storage or request URLs.
 let pendingSetupToken = ""
@@ -17,9 +18,10 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [hasLink, setHasLink] = useState(() => { captureSetupLink(); return !!pendingSetupToken })
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
+  const [waiting, setWaiting] = useState(false)
   async function checkSession() {
     try {
-      const response = await fetch("/api/auth/session")
+      const response = await fetchRead("/api/auth/session", { onWaiting: () => setWaiting(true) })
       if (response.ok) { pendingSetupToken = ""; setHasLink(false); setState("ready") }
       else if (response.status === 401) setState("setup")
       else { setError("The server is unavailable. Please retry."); setState("setup") }
@@ -31,7 +33,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     void checkSession()
     return () => window.removeEventListener("hashchange", receiveLink)
   }, [])
-  if (state === "loading") return <p className="p-6">Checking your device…</p>
+  if (state === "loading") return <p className="p-6" role="status">{waiting ? "Waking your coach… this can take about a minute." : "Checking your device…"}</p>
   if (state === "ready") return <>{children}</>
   return <main className="mx-auto max-w-sm space-y-4 p-6 pt-24">
     <h1 className="text-2xl font-semibold">Your private coach</h1>

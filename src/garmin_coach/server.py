@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import threading
 from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Any
@@ -18,7 +19,7 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 
 from . import weather
-from .client import GarminClient, GarminClientError, ReauthRequiredError
+from .client import GarminClient, GarminClientError
 from .normalize import (
     build_weekly_summaries,
     compare_summaries,
@@ -56,6 +57,7 @@ mcp = FastMCP(
 )
 
 _cached_client: GarminClient | None = None
+_client_lock = threading.RLock()
 
 
 def _client() -> GarminClient:
@@ -73,13 +75,16 @@ def _drop_client() -> None:
 
 def _call[T](fn: Callable[[GarminClient], T]) -> T:
     """Run one client operation, converting client errors into readable tool errors."""
-    try:
-        return fn(_client())
-    except ReauthRequiredError as e:
-        _drop_client()  # next call re-reads tokens in case the user re-ran garmin-setup
-        raise RuntimeError(str(e)) from e
-    except GarminClientError as e:
-        raise RuntimeError(str(e)) from e
+    with _client_lock:
+        try:
+            client = _client()
+            try:
+                return fn(client)
+            finally:
+                client.persist_tokens()
+        except GarminClientError as e:
+            _drop_client()  # Reload tokens after auth or persistence failures.
+            raise RuntimeError(str(e)) from e
 
 
 def _valid_date(value: str | None) -> str:
