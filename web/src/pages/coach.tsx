@@ -1,4 +1,5 @@
 import { fetchWrite } from "@/lib/backend-wake"
+import { coachDeviceContext } from "@/lib/coach-context"
 import CoachLogReview from "@/components/coach-log-review"
 import type { LogReview } from "@/lib/coach-logging"
 import { applyFood, estimateMeal, foodPhoto, createLogReview, loadLogReview, persistLogReview } from "@/lib/coach-logging"
@@ -158,7 +159,7 @@ export default function Coach() {
       const resp = await fetchWrite("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: question, session_id: sessionRef.current }),
+        body: JSON.stringify({ message: question, session_id: sessionRef.current, device_training: coachDeviceContext(tracking.draft) }),
       })
       if (!resp.ok || !resp.body) throw new Error(`Chat request failed (${resp.status})`)
       for await (const event of readSse(resp)) {
@@ -200,9 +201,9 @@ export default function Coach() {
   return (
     <div className="mx-auto flex h-[calc(100dvh-180px)] min-h-[400px] max-w-3xl flex-col p-4 sm:h-[calc(100dvh-48px)] sm:p-6">
       <div className="mb-2">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-xl font-semibold tracking-tight">Coach</h1><Link className="track-button" to="/import">Import notes & weigh-ins</Link></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-xl font-semibold tracking-tight">Coach</h1><Link className="track-button" to="/import">Import workouts & weigh-ins</Link></div>
         <p className="text-sm text-muted-foreground">
-          AI coach with read-only access to your Garmin data. Advice, not medicine.
+          Coach can read your saved app logs, plans and Garmin data. Relevant data is sent to Groq when you ask.
         </p>
       </div>
 

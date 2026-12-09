@@ -43,3 +43,16 @@ The personal browser test explicitly refuses non-loopback origins. It requires a
 - Hosted checks verified owner login, meal and ride previews, unknown-owner denial for food search, narrow layout, and public-demo save/Undo without API requests. No private meal or ride was created during hosted tests.
 - The legacy food-search endpoint returned upstream 503 responses from the hosting network. The integration now uses the documented current `https://search.openfoodfacts.org/search` API, with sanitized plain-text queries and a fixed Canada filter. Live lookup through the personal app returned HTTP 200 and seven valid sourced products for a generic test query.
 - Backend restart revokes existing web sessions; sign in again if prompted. Physical iPhone validation remains outstanding.
+
+
+## Reading saved app data — December 2026
+
+Coach can now retrieve app workouts, exercise sets/templates, meal/calorie history, weight logs, manual rides, workout schedules, food-day completeness, rotation and historical notes. Ask `Tell me about my Arms B workout 2026-12-08`. It searches the saved app records by name/template and exact local date, then reads actual exercises, loads, reps and completion flags. A date-only retry handles older names. Garmin is a separate source and is not required to retrieve lifting history.
+
+Daily nutrition summaries multiply per-serving values by servings, retain unknown protein separately and distinguish partial logs from marked-complete days. Prior user/assistant messages and full configured profile/training/session plans are accessible through explicit read tools. Saved device fueling plans and cycling assignments, plus unsynced workout drafts, are supplied per request and labeled as plans or unsynced inputs. Unsaved import/review text and unrelated device storage are not uploaded as background context.
+
+The personal Coach explains that relevant data is sent to the configured Groq provider when asked. Credentials, trusted-device access, Garmin tokens and arbitrary private files are never available as model tools. All routes retain owner authentication. App reads do not use the Garmin cache, so edits are visible immediately.
+
+The Notes section, note entry fields and standalone note-import candidates have been removed from the UI. Workout/weight import remains available. Previously stored notes stay intact when other records are edited.
+
+Reproducible verification: `pytest -q`, Ruff/mypy, demo/personal production builds, existing offline frontend checks, and `node web/check-coach-data-browser.mjs` against the local personal preview. The browser check intercepts all APIs using synthetic data; it covers fresh device context, unsynced drafts, excluded unrelated storage, removed Notes controls, historical-note preservation on edit and 320/390/1280px layouts. Existing food-history and Progress browser checks remain valid. Real-provider synthetic verification retrieves every exercise and set without modifying tracking records; production app-data lookup can be checked read-only without sending owner records to AI.

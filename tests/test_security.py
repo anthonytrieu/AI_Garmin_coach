@@ -44,8 +44,12 @@ def test_railway_rejects_bypass(monkeypatch):
 
 def test_protected_routes_csrf_and_no_password_access(secured):
     assert secured.get("/healthz").status_code == 200
-    for path in ["/api/tracking", "/api/chat/conversations", "/api/docs", "/api/auth/session"]:
+    for path in ["/api/tracking", "/api/chat/conversations", "/api/docs",
+                 "/api/openapi.json", "/api/auth/session"]:
         assert secured.get(path).status_code == 401
+    assert secured.post("/api/chat", headers={"Origin": ORIGIN}, json={
+        "message": "Read my saved workouts",
+    }).status_code == 401
     token = access.issue_setup_link()
     assert secured.post("/api/auth/setup", json={"token": token}).status_code == 403
     assert (

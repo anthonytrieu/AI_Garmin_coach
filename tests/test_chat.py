@@ -132,7 +132,7 @@ def test_transient_quota_retries_once_without_duplicate_history(monkeypatch, tmp
 def test_oversized_context_stops_before_provider_call(monkeypatch, tmp_path):
     monkeypatch.setenv("GARMIN_COACH_DATA", str(tmp_path))
     monkeypatch.setenv("GROQ_API_KEY", "test")
-    monkeypatch.setattr(chat, "_system_prompt", lambda: "x" * 21000)
+    monkeypatch.setattr(chat, "_system_prompt", lambda: "x" * chat.MAX_REQUEST_CHARS)
 
     def unexpected_request(request):
         raise AssertionError("Oversized request reached the provider")

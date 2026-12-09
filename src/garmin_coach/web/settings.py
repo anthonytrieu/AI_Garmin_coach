@@ -10,15 +10,15 @@ def plan_dir() -> Path:
     return Path(os.environ.get("GARMIN_COACH_PLAN_DIR", ".local/training")).expanduser()
 
 
-def athlete_context() -> str:
+def athlete_context(limit: int | None = 4000) -> str:
     if postgres.enabled():
         saved = postgres.read_asset("private/athlete.md")
         return (
-            saved[0].decode()[:4000] if saved else "No athlete profile configured. Ask for goals."
+            saved[0].decode()[:limit] if saved else "No athlete profile configured. Ask for goals."
         )
     path = Path(os.environ.get("GARMIN_COACH_PROFILE", ".local/athlete.md")).expanduser()
     return (
-        path.read_text()[:4000]
+        path.read_text()[:limit]
         if path.is_file()
         else "No athlete profile configured. Ask for goals."
     )
